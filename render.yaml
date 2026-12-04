@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: tamil-ai-studio
+    runtime: python
+    plan: free
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: MAX_VIDEO_SECONDS
+        value: "60"
+      - key: MAX_UPLOAD_MB
+        value: "20"
+      - key: ENABLE_LOCAL_AI
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
