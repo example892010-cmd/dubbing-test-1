@@ -1,8 +1,14 @@
+# IMPORTANT: Set an event loop before importing Pyrogram.
+# Pyrogram's synchronous compatibility layer may call asyncio.get_event_loop()
+# during import. Newer Python versions no longer create a loop automatically.
 import asyncio
+
+_loop = asyncio.new_event_loop()
+asyncio.set_event_loop(_loop)
+
 import logging
 from aiohttp import web
-from pyrogram import Client, filters
-from pyrogram.types import Message
+from pyrogram import Client
 from config import settings
 from bot.handlers import register_handlers
 from bot.health import health
@@ -46,4 +52,17 @@ async def main():
         await runner.cleanup()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        _loop.run_until_complete(main())
+    except KeyboardInterrupt:
+        log.info("Shutdown requested")
+    finally:
+        pending = asyncio.all_tasks(_loop)
+        for task in pending:
+            task.cancel()
+        if pending:
+            _loop.run_until_complete(
+                asyncio.gather(*pending, return_exceptions=True)
+            )
+        asyncio.set_event_loop(None)
+        _loop.close()
