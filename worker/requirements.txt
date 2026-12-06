@@ -1,0 +1,13 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+python-multipart==0.0.20
+aiohttp==3.11.18
+openai-whisper==20240930
+transformers==4.51.3
+sentencepiece==0.2.0
+accelerate==1.6.0
+safetensors==0.5.3
+numpy<2
+soundfile==0.13.1
+pydub==0.25.1
+huggingface_hub>=0.30,<1
