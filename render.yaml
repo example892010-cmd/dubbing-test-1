@@ -21,7 +21,11 @@ services:
         value: "60"
       - key: MAX_UPLOAD_MB
         value: "20"
-      - key: ENABLE_LOCAL_AI
-        value: "false"
+      - key: AI_WORKER_URL
+        sync: false
+      - key: AI_WORKER_TOKEN
+        sync: false
+      - key: AI_WORKER_TIMEOUT
+        value: "900"
       - key: LOG_LEVEL
         value: INFO

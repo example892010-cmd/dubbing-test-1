@@ -1,131 +1,61 @@
-# Tamil AI Studio
+# Tamil AI Studio — hybrid bot client
 
-A Telegram bot foundation for a zero-paid-API Tamil dubbing project.
+This repository keeps the Telegram bot on Render Free and moves model inference to a separately hosted HTTPS AI worker.
 
-**Supported source-language targets:** Hindi → Tamil, English → Tamil, Japanese → Tamil  
-**Initial upload limit:** 60 seconds  
-**Hosting target:** Render Free Web Service  
-**Monitoring:** UptimeRobot HTTP monitor
+**Input:** Hindi, English or Japanese video (worker detects language)  
+**Output target:** conversational Tamil dubbed MP4  
+**Maximum duration:** 60 seconds  
+**Paid APIs:** none are required by this bot client  
 
-## Important capability disclosure
+## Important status
 
-This repository is a runnable Telegram bot + health-check + video-validation foundation.
-It is **not yet an end-to-end AI dubbing system**. It does not currently transcribe,
-translate, synthesize Tamil dialogue, separate vocals, preserve music, or render a
-dubbed MP4. The bot deliberately stops after validating a video rather than returning
-a fake/silent output.
+The Telegram-side hybrid integration is implemented: it validates incoming videos, sends them to an external worker, accepts a returned MP4, validates it, and sends it back to Telegram. The actual AI worker is a separate service and is **not included or deployed by this ZIP**. Until you deploy a compatible worker and set `AI_WORKER_URL`, the bot will safely explain that dubbing cannot start. It will never send a fake or silent result.
 
-That limitation is intentional. Render Free currently provides 0.1 CPU and 512 MB
-RAM, has an ephemeral filesystem, and spins down after 15 minutes without inbound
-traffic. Whisper's smallest published model has an approximately 1 GB VRAM
-requirement in its model table; Tamil TTS model weights alone can be around 90 MB
-before runtime dependencies. A complete local pipeline is not a responsible
-deployment target on this instance.
+## Worker contract
 
-References:
-- https://render.com/docs/free
-- https://github.com/openai/whisper
-- https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil
+See `worker/README.md`. The worker must expose `POST /dub` over HTTPS and accept multipart fields `file`, `source_language`, and `target_language`. It must return raw MP4 bytes (`video/mp4`) or JSON with an HTTPS `video_url`. Optional bearer authentication uses `AI_WORKER_TOKEN`.
 
-## Features in this release
-
-- Pyrogram Telegram bot
-- `/start`, `/help`, `/status`
-- `/health` HTTP endpoint for Render and UptimeRobot
-- Video/document MIME validation
-- FFprobe duration validation (60-second default)
-- Upload-size limit (20 MB default)
-- Temporary-file cleanup
-- Fail-closed AI readiness check (does not pretend dubbing is implemented)
-- Python 3.11 runtime declaration
-- FFmpeg/FFprobe system package
+Suggested models to benchmark on the worker: multilingual Whisper tiny (ASR), NLLB-200 distilled (translation), Kuyil (Tamil TTS), and FFmpeg (render/mix). This stack is not yet end-to-end validated. It does not promise studio-quality voices, character voice matching, or perfect preservation of background music.
 
 ## Render deployment
 
-1. Push this folder to a new GitHub repository.
-2. In Render, choose **New → Blueprint** and select the repository.
-3. Confirm the service plan is **Free**.
-4. Add the required Telegram values in Render:
-   - `API_ID`
-   - `API_HASH`
-   - `BOT_TOKEN`
-   - `OWNER_ID`
-5. Deploy.
-
-Equivalent commands:
-
-**Build**
+Build command:
 ```bash
 pip install --no-cache-dir -r requirements.txt
 ```
 
-**Start**
+Start command:
 ```bash
 python main.py
 ```
 
-The health endpoint is:
-```text
-https://YOUR-SERVICE.onrender.com/health
-```
+Required Telegram environment variables:
+- `API_ID`
+- `API_HASH`
+- `BOT_TOKEN`
 
-## UptimeRobot
+Optional settings:
+- `OWNER_ID` (default `0`)
+- `PORT` (default `10000`)
+- `MAX_VIDEO_SECONDS` (default `60`)
+- `MAX_UPLOAD_MB` (default `20`)
+- `AI_WORKER_URL` (HTTPS endpoint; required for dubbing)
+- `AI_WORKER_TOKEN` (recommended shared secret)
+- `AI_WORKER_TIMEOUT` (default `900` seconds)
+- `LOG_LEVEL` (default `INFO`)
 
-1. Create a free HTTP(s) monitor.
-2. URL: `https://YOUR-SERVICE.onrender.com/health`
-3. Monitoring interval: 5 minutes (if available on your account).
-4. Alert contact: your email.
+`/status` shows whether the worker URL is configured. `/health` only confirms the Telegram service is responding; it does not prove that the worker is awake.
 
-A monitor ping may reduce idle spin-down, but it does not guarantee uptime and does
-not provide CPU/RAM for AI inference. Render can restart free services.
+## Free-tier note
 
-## Local setup
+Render Free has limited CPU/RAM and is not used for local model inference. Free external workers may sleep, queue, impose quotas or change availability. Hugging Face Inference Providers do not currently include free monthly credits for free accounts. A strict zero-cost deployment therefore cannot guarantee continuous inference or a fixed turnaround time.
 
-Requires Python 3.11 and FFmpeg/FFprobe installed on the machine.
+## Validation
 
+Run:
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
+python -m compileall -q .
+python -m pytest -q
 ```
 
-Edit `.env`, then run:
-
-```bash
-python main.py
-```
-
-On Windows, activate with `.venv\\Scripts\\activate`.
-
-## Environment variables
-
-| Variable | Required | Default | Purpose |
-|---|---:|---|---|
-| `API_ID` | Yes | — | Telegram API ID |
-| `API_HASH` | Yes | — | Telegram API hash |
-| `BOT_TOKEN` | Yes | — | Telegram bot token |
-| `OWNER_ID` | No | `0` | Owner Telegram ID |
-| `PORT` | No | `10000` | Render web port |
-| `MAX_VIDEO_SECONDS` | No | `60` | Maximum accepted video duration |
-| `MAX_UPLOAD_MB` | No | `20` | Upload size cap |
-| `ENABLE_LOCAL_AI` | No | `false` | Reserved experimental switch; does not enable a completed AI pipeline |
-| `LOG_LEVEL` | No | `INFO` | Logging level |
-
-## Current acceptance status
-
-- [x] Python syntax and import structure
-- [x] Health endpoint implementation
-- [x] Telegram command handlers
-- [x] Video duration validation
-- [x] Temporary upload cleanup
-- [ ] Live Telegram deployment test (requires your credentials)
-- [ ] Hindi/English/Japanese ASR validation
-- [ ] Natural Tamil translation evaluation
-- [ ] Tamil voice quality evaluation
-- [ ] Speaker diarization and consistent character voices
-- [ ] Dialogue/background separation
-- [ ] Timing and audio mastering
-- [ ] Final MP4 end-to-end dubbing test
-
-Do not advertise this release as studio dubbing until all unchecked tests pass.
+Live Telegram and worker integration tests require your credentials and a deployed worker endpoint.
